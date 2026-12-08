@@ -57,7 +57,8 @@
 \begin{abstract}
 ``\underline{Sc}attering transform with \underline{Ra}ndom \underline{P}aths for machine \underline{L}earning'' (SCRAPL) is a stochastic optimization scheme that makes wavelet scattering transforms tractable as differentiable loss functions for perceptual quality assessment of deep inverse problems in computer vision, speech, and audio processing.
 We present a JAX implementation of SCRAPL for the joint time--frequency scattering transform (JTFS).
-On GPU, our implementation is ${\sim}10\times$ faster than PyTorch while using less memory.
+%On GPU, our implementation is ${\sim}10\times$ faster than PyTorch while using less memory.
+On GPU, a SCRAPL step in JAX is 11{\boldmath$\times$} faster than in PyTorch and 48{\boldmath$\times$} faster than a full-tree JTFS step.
 \end{abstract}
 
 %for perceptual quality assessment of deep inverse problems in computer vision, speech, and audio processing.
@@ -76,18 +77,17 @@ SCRAPL~\cite{mitcheltree2026scrapl} instead samples one path per training step.
 For a reconstruction $\tilde{\boldsymbol{x}} = F_{\boldsymbol{w}}(\boldsymbol{x})$ by a model with weights $\boldsymbol{w}$, the ST loss is an expectation over paths:
 \vspace{-5pt}
 \begin{equation}
-\mathcal{L} = \sum_{p=0}^{P-1}
-  \big\Vert \phi_p(\boldsymbol{x}) - \phi_p(\tilde{\boldsymbol{x}}) \big\Vert_2^2
+\mathcal{L} = \frac{1}{P} \sum_{p=0}^{P-1} \mathcal{L}_p
   = \mathbb{E}_{p\sim\mathcal{U}_P}\big[\mathcal{L}_p\big],
 \label{eq:scrapl}
 \vspace{-5pt}
 \end{equation}
-where $\mathcal{L}_p = P\,\Vert \phi_p(\boldsymbol{x}) - \phi_p(\tilde{\boldsymbol{x}}) \Vert_2^2$ and $\mathcal{U}_P$ is uniform over paths.
+where $\mathcal{L}_p = P\,\Vert \phi_p(\boldsymbol{x}) - \phi_p(\tilde{\boldsymbol{x}}) \Vert^2$ and $\mathcal{U}_P$ is uniform over paths.
 Hence, $\nabla_{\boldsymbol{w}}\mathcal{L}_p$ is an unbiased estimate of $\nabla_{\boldsymbol{w}}\mathcal{L}$ at roughly $1/P$ of the cost.
-SCRAPL reduces the variance of this estimate with $\mathcal{P}$-Adam, which keeps separate Adam moments per path; $\mathcal{P}$-SAGA, a path-wise version of SAGA~\cite{defazio2014saga}; and $\theta$-importance sampling ($\theta$-IS), which weights each path by the curvature of its loss landscape, estimated from its sensitivity to the parameters $\boldsymbol{\theta}$ of a signal model, such as a synthesizer.
+SCRAPL reduces the variance of this estimate with $\mathcal{P}$-Adam, which keeps separate Adam moments per path; $\mathcal{P}$-SAGA, a path-wise version of SAGA~\cite{defazio2014saga}; and $\theta$-importance sampling ($\theta$-IS), which weights each path by the curvature of its loss landscape, estimated from its sensitivity to the parameters $\boldsymbol{\theta}$ of a differentiable signal model, such as a synthesizer.
 As in~\cite{mitcheltree2026scrapl}, we implement SCRAPL for the joint time--frequency scattering transform (JTFS)~\cite{anden2019joint},
 %which demodulates spectrotemporal patterns at multiple scales and rates and
-which is an informative perceptual audio loss for differentiable digital signal processing (DDSP).
+which is an informative perceptual audio loss for differentiable digital signal processing (DDSP) and sound matching.
 
 % ==========================================================================
 \vspace{-8pt}
@@ -119,19 +119,20 @@ Path PRNG keys are derived from the path index, so the warmup can be split acros
 % CUDA 12.4, forward + backward, same signal and JTFS settings):
 %   JTFS:   1731 ms, 12967 MB
 %   SCRAPL: 89.82 ms (median over paths), 2503 MB (max over paths)
-% Compile times in the text are from
-% benchmarks/samples_44100_bs_1_warmup_bs_1_min_run_1_sec (compile_time column:
-% scrapl_mean, warmup scrapl_mean, jtfs of the JAX TSVs).
-% Numbers from benchmarks/samples_44100_bs_1_warmup_bs_1_min_run_15_sec/*_cuda.tsv:
+% All numbers (table, speedups, and compile times) are from
+% benchmarks/samples_32768_bs_4_warmup_bs_16_min_run_15_sec/*_cuda.tsv, the same
+% signal length and batch size as Table 5 of the ICLR paper:
 % JTFS = "jtfs" row of
 % benchmark_{jax,torch}_cuda.tsv, SCRAPL = "scrapl_mean" row of the same files,
 % theta-IS = "scrapl_mean" row of benchmark_warmup_{jax,torch}_cuda.tsv.
+% Compile times = compile_time column of the same rows of the JAX TSVs.
 % FLOPs are the JAX (XLA) counts; none are measured for the theta-IS warmup.
+% The theta-IS warmup uses one batch of 16 examples.
 \begin{table}[t]
   \centering
-  \caption{Benchmark results for one optimization step (forward + backward, 44100 samples of audio, batch size 1, 1 thread, single precision, NVIDIA RTX A5000 GPU, CUDA 12.8, PyTorch 2.10, JAX 0.12).
-  For $\theta$-IS, one step estimates the curvature for one path (10 power iterations, $\dim(\boldsymbol{\theta}) = 1$).
-  SCRAPL and $\theta$-IS are benchmarked for $P=315$ paths and averaged, except for memory (maximum).
+  \caption{Benchmark results for one optimization step (forward + backward, 32768 samples of audio, batch size 4, 1 thread, single precision, NVIDIA RTX A5000 GPU, CUDA 12.8, PyTorch 2.10, JAX 0.12).
+  For $\theta$-IS, one step estimates the curvature for one path (batch size 16, 10 power iterations, $\dim(\boldsymbol{\theta}) = 1$, no early stopping).
+  SCRAPL and $\theta$-IS are benchmarked for $P=315$ paths and averaged, except for memory (max).
   JAX times exclude JIT compilation; FLOPs are counted by XLA and not measured for $\theta$-IS.}
   \vspace{-8pt}
   \label{tab:bench}
@@ -145,31 +146,31 @@ Path PRNG keys are derived from the path index, so the warmup can be split acros
     & & & \textbf{(ms)} & \textbf{(ms)} & \textbf{(MB)} \\
     \midrule
     \multirow{2}{*}{\begin{tabular}[c]{@{}l@{}}Full-tree\\(JTFS)\end{tabular}}
-      & PyTorch & \multirow{2}{*}{$2.91 \times 10^{11}$}
-                          &     1991 &     257 &     6164 \\
-      & JAX     &         & \bf  328 & \bf 27.1 & \bf 5562 \\
+      & PyTorch & \multirow{2}{*}{$5.60 \times 10^{11}$}
+                          &     1913 &     18.5 &    12306 \\
+      & JAX     &         & \bf  499 & \bf 7.95 & \bf 11055 \\
     \midrule
     \multirow{2}{*}{SCRAPL}
-      & PyTorch & \multirow{2}{*}{$3.26 \times 10^{9}$}
-                          &      136 &     24.5 &      680 \\
-      & JAX     &         & \bf 9.77 & \bf 2.03 & \bf  314 \\
+      & PyTorch & \multirow{2}{*}{$6.20 \times 10^{9}$}
+                          &      110 &     11.0 &     1359 \\
+      & JAX     &         & \bf 10.4 & \bf 1.82 & \bf  629 \\
     \midrule
     \multirow{2}{*}{$\theta$-IS}
       & PyTorch & \multirow{2}{*}{--}
-                          &      968 &      120 &      730 \\
-      & JAX     &         & \bf  103 & \bf 6.78 & \bf  638 \\
+                          &      970 &     52.1 &     5835 \\
+      & JAX     &         & \bf  341 & \bf 3.68 & \bf 5104 \\
     \bottomrule
   \end{tabular}
   \vspace{-8pt}
 \end{table}
 
 Table~\ref{tab:bench} compares both implementations using the JTFS hyperparameters of~\cite{mitcheltree2026scrapl}.
-JAX is 6.1$\times$, 13.9$\times$, and 9.4$\times$ faster than PyTorch for the full-tree JTFS, SCRAPL, and $\theta$-IS, respectively, and uses less memory throughout.
-With JAX, a SCRAPL step is 34$\times$ faster than a full-tree JTFS step.
+JAX is 3.8$\times$, 11$\times$, and 2.8$\times$ faster than PyTorch for the full-tree JTFS, SCRAPL, and $\theta$-IS, respectively, and uses less memory throughout.
+With JAX, a SCRAPL step is 48$\times$ faster than a full-tree JTFS step.
 
-XLA compiles each path when it is first sampled, taking 7.8\,s per path on average (11\,s for $\theta$-IS) versus 119\,s for the full-tree JTFS.
+XLA compiles each path when it is first sampled, taking 8.1\,s per path on average (12\,s for $\theta$-IS) versus 130\,s for the full-tree JTFS.
 This is paid once per path and can be reused across runs with JAX's persistent compilation cache.
-We omit \texttt{torch.compile}, as it compiled more than 10$\times$ slower than JAX.
+We omit \texttt{torch.compile}, as it was prohibitively expensive and never completed in our tests.
 
 % -------------------------------------------------------------------------
 % The bibliography style prints its own numbered "References" section.
