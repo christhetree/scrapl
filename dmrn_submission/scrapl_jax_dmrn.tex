@@ -119,9 +119,11 @@ Path PRNG keys are derived from the path index, so the warmup can be split acros
 % CUDA 12.4, forward + backward, same signal and JTFS settings):
 %   JTFS:   1731 ms, 12967 MB
 %   SCRAPL: 89.82 ms (median over paths), 2503 MB (max over paths)
-% Compile times in the text are from benchmarks/min_run_1_sec (compile_time column:
+% Compile times in the text are from
+% benchmarks/samples_44100_bs_1_warmup_bs_1_min_run_1_sec (compile_time column:
 % scrapl_mean, warmup scrapl_mean, jtfs of the JAX TSVs).
-% Numbers from benchmarks/min_run_15_sec/*_cuda.tsv: JTFS = "jtfs" row of
+% Numbers from benchmarks/samples_44100_bs_1_warmup_bs_1_min_run_15_sec/*_cuda.tsv:
+% JTFS = "jtfs" row of
 % benchmark_{jax,torch}_cuda.tsv, SCRAPL = "scrapl_mean" row of the same files,
 % theta-IS = "scrapl_mean" row of benchmark_warmup_{jax,torch}_cuda.tsv.
 % FLOPs are the JAX (XLA) counts; none are measured for the theta-IS warmup.

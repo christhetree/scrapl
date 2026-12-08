@@ -9,6 +9,7 @@ import logging
 import os
 from typing import List, Optional, Sequence, Union
 
+import equinox as eqx
 import jax.numpy as jnp
 import korvax
 from jaxtyping import Array, Complex, Float
@@ -169,15 +170,24 @@ def _stft(
     )
 
 
-class MultiResolutionSTFTLoss:
+class MultiResolutionSTFTLoss(eqx.Module):
     """
     auraloss.freq.MultiResolutionSTFTLoss in JAX, using korvax. Only the log and
     linear magnitude terms are implemented (no spectral convergence, phase,
     perceptual weighting, or frequency scale), which is all the mss_meso_log config
     uses. Like auraloss, the magnitudes are sqrt(max(|STFT|^2, eps)), and the loss is
     averaged over the resolutions. korvax.loss.mrstft_loss is not used since it
-    computes magnitudes and pads the signal differently.
+    computes magnitudes and pads the signal differently. An Equinox module with only
+    static (configuration) fields, so it can be a field of other modules.
     """
+
+    fft_sizes: tuple[int, ...] = eqx.field(static=True)
+    hop_sizes: tuple[int, ...] = eqx.field(static=True)
+    win_lengths: tuple[int, ...] = eqx.field(static=True)
+    w_log_mag: float = eqx.field(static=True)
+    w_lin_mag: float = eqx.field(static=True)
+    eps: float = eqx.field(static=True)
+    mag_distance: str = eqx.field(static=True)
 
     def __init__(
         self,
@@ -197,9 +207,10 @@ class MultiResolutionSTFTLoss:
         assert w_phs == 0.0, "The phase term is not implemented"
         assert window == "hann_window", "Only the hann_window window is implemented"
         assert mag_distance in ["L1", "L2"]
-        self.fft_sizes = fft_sizes
-        self.hop_sizes = hop_sizes
-        self.win_lengths = win_lengths
+        # Tuples, since static fields must be hashable
+        self.fft_sizes = tuple(fft_sizes)
+        self.hop_sizes = tuple(hop_sizes)
+        self.win_lengths = tuple(win_lengths)
         self.w_log_mag = w_log_mag
         self.w_lin_mag = w_lin_mag
         self.eps = eps

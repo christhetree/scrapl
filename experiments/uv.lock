@@ -2753,24 +2753,34 @@ dependencies = [
 
 [package.optional-dependencies]
 torch = [
+    { name = "packaging" },
     { name = "torch" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "auraloss", marker = "extra == 'dmrn'", specifier = ">=0.4.0" },
     { name = "black", marker = "extra == 'test'", specifier = ">=26.10.1" },
     { name = "equinox", marker = "extra == 'jax'", specifier = ">=0.11.5" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.5.0" },
+    { name = "jax", extras = ["cuda12"], marker = "extra == 'dmrn'", specifier = ">=0.5.0" },
     { name = "jaxtyping", marker = "extra == 'jax'", specifier = ">=0.2.20" },
+    { name = "korvax", marker = "extra == 'dmrn'", specifier = ">=0.3.0" },
     { name = "numpy", specifier = ">=2.1.0" },
+    { name = "nvitop", marker = "extra == 'dmrn'", specifier = ">=1.7.2" },
     { name = "optax", marker = "extra == 'jax'", specifier = ">=0.2.5" },
+    { name = "packaging", marker = "extra == 'torch'", specifier = ">=20.0" },
+    { name = "pandas", marker = "extra == 'dmrn'", specifier = ">=3.1.1" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8.0.0" },
+    { name = "pyyaml", marker = "extra == 'dmrn'", specifier = ">=6.0.3" },
     { name = "scipy", specifier = ">=1.14.1" },
+    { name = "torch", marker = "extra == 'dmrn'", specifier = "==2.10.0" },
     { name = "torch", marker = "extra == 'torch'", specifier = ">=2.6.0" },
+    { name = "tqdm", marker = "extra == 'dmrn'", specifier = ">=4.70.1" },
     { name = "tqdm", marker = "extra == 'jax'", specifier = ">=4.66.0" },
     { name = "tqdm", marker = "extra == 'test'", specifier = ">=4.66.0" },
 ]
-provides-extras = ["torch", "jax", "test"]
+provides-extras = ["torch", "jax", "test", "dmrn"]
 
 [[package]]
 name = "setuptools"
